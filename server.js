@@ -78,12 +78,12 @@ const server = http.createServer((req, res) => {
       try {
         const { provider = 'openai', message = '', apiKey = '', model = '', memory = [] } = JSON.parse(body || '{}');
         if (!message.trim()) return sendJson(res, 400, { error: 'Message is empty' });
+        const sys = 'You are Project Ultron, a concise, helpful local-first autonomous AI assistant.' +
+          (memory.length ? `\nUser Memory:\n- ${memory.slice(0, 8).join('\n- ')}` : '');
 
         if (provider === 'openai') {
           const key = (apiKey || process.env.OPENAI_API_KEY || '').trim();
           if (!key) return sendJson(res, 400, { error: 'OpenAI API key missing. Add it in BYOK Keys tab or .env (OPENAI_API_KEY).' });
-          const sys = 'You are Project Ultron, a concise, helpful local-first autonomous AI assistant.' +
-            (memory.length ? `\nUser Memory:\n- ${memory.slice(0, 8).join('\n- ')}` : '');
           const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
@@ -93,14 +93,75 @@ const server = http.createServer((req, res) => {
             })
           });
           const data = await upstream.json();
-          if (!upstream.ok) {
-            return sendJson(res, upstream.status, { error: data?.error?.message || `OpenAI API error (${upstream.status})` });
-          }
-          const reply = data?.choices?.[0]?.message?.content || '(Empty response from OpenAI)';
-          return sendJson(res, 200, { ok: true, provider: 'openai', reply });
+          if (!upstream.ok) return sendJson(res, upstream.status, { error: data?.error?.message || `OpenAI API error (${upstream.status})` });
+          return sendJson(res, 200, { ok: true, provider: 'openai', reply: data?.choices?.[0]?.message?.content || '(Empty response)' });
         }
 
-        return sendJson(res, 400, { error: `Live API wiring currently enabled for OpenAI (ChatGPT). Selected: ${provider}` });
+        if (provider === 'gemini') {
+          const key = (apiKey || process.env.GEMINI_API_KEY || '').trim();
+          if (!key) return sendJson(res, 400, { error: 'Gemini (AI Studio) API key missing. Add it in BYOK Keys tab or .env (GEMINI_API_KEY).' });
+          const m = model || 'gemini-2.0-flash';
+          const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${sys}\n\nUser: ${message}` }] }]
+            })
+          });
+          const data = await upstream.json();
+          if (!upstream.ok) return sendJson(res, upstream.status, { error: data?.error?.message || `Gemini API error (${upstream.status})` });
+          const reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '(Empty response)';
+          return sendJson(res, 200, { ok: true, provider: 'gemini', reply });
+        }
+
+        if (provider === 'anthropic') {
+          const key = (apiKey || process.env.ANTHROPIC_API_KEY || '').trim();
+          if (!key) return sendJson(res, 400, { error: 'Anthropic Claude API key missing. Add it in BYOK Keys tab or .env (ANTHROPIC_API_KEY).' });
+          const upstream = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+            body: JSON.stringify({
+              model: model || 'claude-3-5-sonnet-20241022',
+              max_tokens: 1024,
+              system: sys,
+              messages: [{ role: 'user', content: message }]
+            })
+          });
+          const data = await upstream.json();
+          if (!upstream.ok) return sendJson(res, upstream.status, { error: data?.error?.message || `Anthropic API error (${upstream.status})` });
+          const reply = data?.content?.map(c => c.text).join('') || '(Empty response)';
+          return sendJson(res, 200, { ok: true, provider: 'anthropic', reply });
+        }
+
+        if (provider === 'openrouter') {
+          const key = (apiKey || process.env.OPENROUTER_API_KEY || '').trim();
+          if (!key) return sendJson(res, 400, { error: 'OpenRouter API key missing. Add it in BYOK Keys tab or .env (OPENROUTER_API_KEY).' });
+          const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+            body: JSON.stringify({
+              model: model || 'openrouter/auto',
+              messages: [{ role: 'system', content: sys }, { role: 'user', content: message }]
+            })
+          });
+          const data = await upstream.json();
+          if (!upstream.ok) return sendJson(res, upstream.status, { error: data?.error?.message || `OpenRouter API error (${upstream.status})` });
+          return sendJson(res, 200, { ok: true, provider: 'openrouter', reply: data?.choices?.[0]?.message?.content || '(Empty response)' });
+        }
+
+        if (provider === 'ollama') {
+          const base = (apiKey || process.env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
+          const upstream = await fetch(`${base}/api/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: model || 'llama3.2', prompt: `${sys}\n\nUser: ${message}`, stream: false })
+          });
+          const data = await upstream.json();
+          if (!upstream.ok) return sendJson(res, upstream.status, { error: data?.error || `Ollama error (${upstream.status})` });
+          return sendJson(res, 200, { ok: true, provider: 'ollama', reply: data?.response || '(Empty response)' });
+        }
+
+        return sendJson(res, 400, { error: `Unknown provider: ${provider}` });
       } catch (err) {
         return sendJson(res, 500, { error: err?.message || 'Chat request failed' });
       }
