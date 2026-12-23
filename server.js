@@ -71,6 +71,43 @@ const server = http.createServer((req, res) => {
     }
   }
 
+  if (req.url === '/api/chat' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', async () => {
+      try {
+        const { provider = 'openai', message = '', apiKey = '', model = '', memory = [] } = JSON.parse(body || '{}');
+        if (!message.trim()) return sendJson(res, 400, { error: 'Message is empty' });
+
+        if (provider === 'openai') {
+          const key = (apiKey || process.env.OPENAI_API_KEY || '').trim();
+          if (!key) return sendJson(res, 400, { error: 'OpenAI API key missing. Add it in BYOK Keys tab or .env (OPENAI_API_KEY).' });
+          const sys = 'You are Project Ultron, a concise, helpful local-first autonomous AI assistant.' +
+            (memory.length ? `\nUser Memory:\n- ${memory.slice(0, 8).join('\n- ')}` : '');
+          const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+            body: JSON.stringify({
+              model: model || 'gpt-4o-mini',
+              messages: [{ role: 'system', content: sys }, { role: 'user', content: message }]
+            })
+          });
+          const data = await upstream.json();
+          if (!upstream.ok) {
+            return sendJson(res, upstream.status, { error: data?.error?.message || `OpenAI API error (${upstream.status})` });
+          }
+          const reply = data?.choices?.[0]?.message?.content || '(Empty response from OpenAI)';
+          return sendJson(res, 200, { ok: true, provider: 'openai', reply });
+        }
+
+        return sendJson(res, 400, { error: `Live API wiring currently enabled for OpenAI (ChatGPT). Selected: ${provider}` });
+      } catch (err) {
+        return sendJson(res, 500, { error: err?.message || 'Chat request failed' });
+      }
+    });
+    return;
+  }
+
   if (req.url === '/api/memory' && req.method === 'GET') {
     try {
       const mem = JSON.parse(fs.readFileSync(MEMORY_FILE, 'utf8'));

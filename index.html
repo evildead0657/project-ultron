@@ -236,14 +236,36 @@
     document.getElementById('demoApproval').innerHTML = ok ? '<span style="color:var(--green)">✓ Approved — action executed safely.</span>' : '<span style="color:var(--muted)">✕ Denied — skipped.</span>';
     toast(ok ? 'Approved' : 'Denied');
   }
-  function sendPrompt() {
+  async function sendPrompt() {
     const inp = document.getElementById('promptInput');
     const txt = inp.value.trim(); if (!txt) return; inp.value = '';
     const s = document.getElementById('chatStream');
-    const model = document.getElementById('modelSelect').value.toUpperCase();
-    const safe = txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    s.innerHTML += `<div class="bubble user"><div class="role"><span>You</span></div>${safe}</div>`;
-    s.innerHTML += `<div class="bubble ai"><div class="role"><span>Ultron (${model})</span><span class="tag run">EXECUTED</span></div>Goal queued in autonomous loop:<div class="tool-card open"><div class="tool-head"><span>⚡ <b>plan_and_dispatch</b>("${safe.slice(0,28)}")</span><span class="tag ok">OK</span></div><div class="tool-body">1. Parse intent\n2. Read local Memory Vault\n3. Execute enabled tools\n4. Save outcome to memory</div></div></div>`;
+    const provider = document.getElementById('modelSelect').value;
+    const esc = (v) => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    s.innerHTML += `<div class="bubble user"><div class="role"><span>You</span></div>${esc(txt)}</div>`;
+
+    const id = 'reply-' + Date.now();
+    s.innerHTML += `<div class="bubble ai" id="${id}"><div class="role"><span>Ultron (${provider.toUpperCase()})</span><span class="tag run">THINKING</span></div>Connecting to ${provider.toUpperCase()}...</div>`;
+    s.scrollTop = s.scrollHeight;
+
+    try {
+      const apiKey = keys[provider] || '';
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, message: txt, apiKey, memory: mems })
+      });
+      const data = await r.json();
+      const box = document.getElementById(id);
+      if (r.ok && data.reply) {
+        box.innerHTML = `<div class="role"><span>Ultron (${provider.toUpperCase()})</span><span class="tag ok">LIVE</span></div><div style="white-space:pre-wrap;">${esc(data.reply)}</div>`;
+      } else {
+        box.innerHTML = `<div class="role"><span>Ultron (${provider.toUpperCase()})</span><span class="tag run">CONFIG NEEDED</span></div><div>${esc(data.error || 'Could not reach API.')}</div>`;
+      }
+    } catch {
+      const box = document.getElementById(id);
+      box.innerHTML = `<div class="role"><span>Ultron</span><span class="tag run">LOCAL SERVER NEEDED</span></div>Start <code>node server.js</code> and open <code>http://localhost:3000</code> so Ultron can securely call the OpenAI API without browser CORS errors.`;
+    }
     s.scrollTop = s.scrollHeight;
     mems.unshift('Task: ' + txt); persistMem(); renderMem();
   }
