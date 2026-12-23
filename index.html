@@ -241,11 +241,18 @@
     const txt = inp.value.trim(); if (!txt) return; inp.value = '';
     const s = document.getElementById('chatStream');
     const model = document.getElementById('modelSelect').value.toUpperCase();
-    s.innerHTML += `<div class="bubble user"><div class="role"><span>You</span></div>${txt}</div>`;
-    s.innerHTML += `<div class="bubble ai"><div class="role"><span>Ultron (${model})</span><span class="tag run">EXECUTED</span></div>Goal queued in autonomous loop:<div class="tool-card open"><div class="tool-head"><span>⚡ <b>plan_and_dispatch</b>("${txt.slice(0,28)}")</span><span class="tag ok">OK</span></div><div class="tool-body">1. Parse intent\n2. Read local Memory Vault\n3. Execute enabled tools\n4. Save outcome to memory</div></div></div>`;
+    const safe = txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    s.innerHTML += `<div class="bubble user"><div class="role"><span>You</span></div>${safe}</div>`;
+    s.innerHTML += `<div class="bubble ai"><div class="role"><span>Ultron (${model})</span><span class="tag run">EXECUTED</span></div>Goal queued in autonomous loop:<div class="tool-card open"><div class="tool-head"><span>⚡ <b>plan_and_dispatch</b>("${safe.slice(0,28)}")</span><span class="tag ok">OK</span></div><div class="tool-body">1. Parse intent\n2. Read local Memory Vault\n3. Execute enabled tools\n4. Save outcome to memory</div></div></div>`;
     s.scrollTop = s.scrollHeight;
     mems.unshift('Task: ' + txt); persistMem(); renderMem();
   }
+  document.getElementById('promptInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendPrompt();
+    }
+  });
   let rec = false;
   function toggleMic() {
     rec = !rec;
