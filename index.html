@@ -152,15 +152,31 @@
     </section>
 
     <section id="view-social" class="view">
-      <div class="card" style="padding:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <h3>Social Hub (WhatsApp-Style Inbox)</h3>
-          <span class="tag ok" id="socialCount">6 Connected</span>
+      <div class="card" style="padding:0;overflow:hidden;display:flex;height:calc(100vh - 110px);min-height:420px;background:#0b141a;border-color:#222e35;">
+        <div id="waSidebar" style="width:100%;max-width:300px;border-right:1px solid #222e35;display:flex;flex-direction:column;background:#111b21;">
+          <div style="padding:12px 14px;background:#202c33;display:flex;justify-content:space-between;align-items:center;">
+            <b style="font-size:14px;color:#e9edef;">Chats</b>
+            <span class="tag ok" id="socialCount">6</span>
+          </div>
+          <div style="padding:8px 10px;border-bottom:1px solid #222e35;">
+            <input type="text" id="socialSearch" placeholder="Search or start new chat" oninput="renderSocials()" style="background:#202c33;border:none;border-radius:8px;padding:7px 10px;width:100%;color:#e9edef;" />
+          </div>
+          <div id="socialList" style="flex:1;overflow-y:auto;"></div>
         </div>
-        <div class="row" style="margin-bottom:10px;">
-          <input type="text" id="socialSearch" placeholder="Search platforms or handles..." oninput="renderSocials()" />
+        <div id="waChat" style="flex:1;display:flex;flex-direction:column;background:#0b141a;">
+          <div style="padding:10px 14px;background:#202c33;display:flex;align-items:center;gap:10px;border-bottom:1px solid #222e35;">
+            <div id="waAvatar" style="width:36px;height:36px;border-radius:50%;background:#25d366;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;">WA</div>
+            <div>
+              <div id="waName" style="font-size:13.5px;font-weight:700;color:#e9edef;">WhatsApp</div>
+              <div id="waStatus" style="font-size:11px;color:#25d366;">online • local live preview</div>
+            </div>
+          </div>
+          <div id="waMessages" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;"></div>
+          <div style="padding:8px 10px;background:#202c33;display:flex;gap:8px;align-items:center;">
+            <input type="text" id="waInput" placeholder="Type a message" onkeydown="if(event.key==='Enter')sendWaMsg()" style="flex:1;background:#2a3942;border:none;border-radius:20px;padding:9px 14px;color:#e9edef;outline:none;" />
+            <button onclick="sendWaMsg()" style="width:38px;height:38px;border-radius:50%;border:none;background:#00a884;color:#fff;font-weight:800;cursor:pointer;">➤</button>
+          </div>
         </div>
-        <div id="socialList" style="display:flex;flex-direction:column;gap:2px;"></div>
       </div>
     </section>
 
@@ -385,36 +401,80 @@
   };
 
   const socials = [
-    { name: 'WhatsApp', handle: 'Direct Business / Chat', msg: 'Quick broadcast & support replies', time: 'Now', color: '#25d366', icon: 'WA', unread: 2 },
-    { name: 'Instagram', handle: '@theblacktearboy', msg: 'Reels, stories & DM hub', time: '10:02 AM', color: '#e1306c', icon: 'IG', unread: 5 },
-    { name: 'YouTube', handle: 'Channel Studio', msg: 'Scripts, Shorts & comments queue', time: '09:45 AM', color: '#ff0000', icon: 'YT', unread: 1 },
-    { name: 'Telegram', handle: 'Bot & Channel', msg: 'Automated alerts & notes sync', time: '09:12 AM', color: '#229ed9', icon: 'TG', unread: 0 },
-    { name: 'X (Twitter)', handle: '@evildead0657', msg: 'Threads & live updates', time: 'Yesterday', color: '#1d9bf0', icon: 'X', unread: 0 },
-    { name: 'LinkedIn', handle: 'Portfolio & Network', msg: 'Projects & recruiter inbox', time: 'Yesterday', color: '#0a66c2', icon: 'in', unread: 0 }
+    { id: 'wa', name: 'WhatsApp', handle: 'Direct Business / Chat', msg: 'Quick broadcast & support replies', time: 'Now', color: '#25d366', icon: 'WA', unread: 2 },
+    { id: 'ig', name: 'Instagram', handle: '@theblacktearboy', msg: 'Reels, stories & DM hub', time: '10:02 AM', color: '#e1306c', icon: 'IG', unread: 5 },
+    { id: 'yt', name: 'YouTube', handle: 'Channel Studio', msg: 'Scripts, Shorts & comments queue', time: '09:45 AM', color: '#ff0000', icon: 'YT', unread: 1 },
+    { id: 'tg', name: 'Telegram', handle: 'Bot & Channel', msg: 'Automated alerts & notes sync', time: '09:12 AM', color: '#229ed9', icon: 'TG', unread: 0 },
+    { id: 'x', name: 'X (Twitter)', handle: '@evildead0657', msg: 'Threads & live updates', time: 'Yesterday', color: '#1d9bf0', icon: 'X', unread: 0 },
+    { id: 'in', name: 'LinkedIn', handle: 'Portfolio & Network', msg: 'Projects & recruiter inbox', time: 'Yesterday', color: '#0a66c2', icon: 'in', unread: 0 }
   ];
+  let waHistory = JSON.parse(localStorage.getItem('ultron_wa_chats') || JSON.stringify({
+    wa: [{ from: 'in', text: 'Welcome to Project Ultron Social Hub! Type below to test live chat.', time: '10:00 AM' }],
+    ig: [{ from: 'in', text: 'Instagram DM hub ready for @theblacktearboy.', time: '10:02 AM' }],
+    yt: [{ from: 'in', text: 'YouTube Studio comments & script drafts synced.', time: '09:45 AM' }]
+  }));
+  let activeWaId = 'wa';
+
+  window.openWaChat = (id) => {
+    activeWaId = id;
+    const s = socials.find(x => x.id === id);
+    if (!s) return;
+    s.unread = 0;
+    document.getElementById('waAvatar').textContent = s.icon;
+    document.getElementById('waAvatar').style.background = s.color;
+    document.getElementById('waName').textContent = s.name;
+    document.getElementById('waStatus').textContent = `${s.handle} • online`;
+    renderWaMessages();
+    renderSocials();
+  };
+  function renderWaMessages() {
+    const msgs = waHistory[activeWaId] || [];
+    const el = document.getElementById('waMessages');
+    if (!el) return;
+    el.innerHTML = msgs.map(m => {
+      const out = m.from === 'out';
+      const safe = String(m.text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return `<div style="align-self:${out ? 'flex-end' : 'flex-start'};max-width:78%;background:${out ? '#005c4b' : '#202c33'};color:#e9edef;padding:7px 11px;border-radius:10px;font-size:13px;">
+        <div>${safe}</div>
+        <div style="font-size:10px;color:#aebac1;text-align:right;margin-top:2px;">${m.time} ${out ? '✓✓' : ''}</div>
+      </div>`;
+    }).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+  window.sendWaMsg = () => {
+    const inp = document.getElementById('waInput');
+    const txt = inp.value.trim(); if (!txt) return; inp.value = '';
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (!waHistory[activeWaId]) waHistory[activeWaId] = [];
+    waHistory[activeWaId].push({ from: 'out', text: txt, time: now });
+    localStorage.setItem('ultron_wa_chats', JSON.stringify(waHistory));
+    const s = socials.find(x => x.id === activeWaId);
+    if (s) { s.msg = txt; s.time = now; }
+    renderWaMessages(); renderSocials();
+  };
   window.renderSocials = () => {
     const q = (document.getElementById('socialSearch')?.value || '').toLowerCase();
     const list = socials.filter(s => s.name.toLowerCase().includes(q) || s.handle.toLowerCase().includes(q) || s.msg.toLowerCase().includes(q));
     const el = document.getElementById('socialList');
     if (!el) return;
-    document.getElementById('socialCount').textContent = `${list.length} Platforms`;
+    document.getElementById('socialCount').textContent = `${list.length}`;
     el.innerHTML = list.map(s => `
-      <div onclick="toast('${s.name}: ${s.handle}')" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:10px;cursor:pointer;border-bottom:1px solid var(--border);transition:0.15s;" onmouseover="this.style.background='var(--surface-2)'" onmouseout="this.style.background='transparent'">
-        <div style="width:42px;height:42px;border-radius:50%;background:${s.color};color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${s.icon}</div>
+      <div onclick="openWaChat('${s.id}')" style="display:flex;align-items:center;gap:11px;padding:10px 12px;cursor:pointer;border-bottom:1px solid #222e35;background:${s.id === activeWaId ? '#2a3942' : 'transparent'};">
+        <div style="width:40px;height:40px;border-radius:50%;background:${s.color};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${s.icon}</div>
         <div style="flex:1;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <b style="font-size:13.5px;">${s.name}</b>
-            <span style="font-size:10.5px;color:${s.unread ? '#25d366' : 'var(--muted)'};">${s.time}</span>
+            <b style="font-size:13px;color:#e9edef;">${s.name}</b>
+            <span style="font-size:10px;color:${s.unread ? '#25d366' : '#8696a0'};">${s.time}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
-            <span style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.handle} · ${s.msg}</span>
-            ${s.unread ? `<span style="background:#25d366;color:#052e16;font-size:10.5px;font-weight:800;min-width:18px;height:18px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;margin-left:8px;">${s.unread}</span>` : ''}
+            <span style="font-size:11.5px;color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.msg}</span>
+            ${s.unread ? `<span style="background:#25d366;color:#052e16;font-size:10px;font-weight:800;min-width:17px;height:17px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px;margin-left:6px;">${s.unread}</span>` : ''}
           </div>
         </div>
       </div>`).join('');
   };
 
-  renderTools(); renderMem(); renderKeys(); renderAccounts(); renderSocials(); syncFromServer();
+  renderTools(); renderMem(); renderKeys(); renderAccounts(); renderSocials(); renderWaMessages(); syncFromServer();
 </script>
 </body>
 </html>
