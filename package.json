@@ -1,0 +1,23 @@
+{
+  "name": "project-ultron",
+  "version": "0.1.0",
+  "description": "Local-first, BYOK Autonomous AI Agent Workspace (AntiGem-style UI) — build your own personal Ultron.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "ultron",
+    "ai-agent",
+    "byok",
+    "local-first",
+    "autonomous-agent",
+    "mcp",
+    "gemini",
+    "openai",
+    "claude",
+    "ollama"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,15 @@
+# Secrets & local keys (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Local user memory & recordings
+data/
+*.sqlite
+*.db
+*.log
+
+# Dependencies & OS files
+node_modules/
+.DS_Store
+Thumbs.db
