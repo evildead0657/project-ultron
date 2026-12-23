@@ -10,8 +10,8 @@ const MEMORY_FILE = path.join(DATA_DIR, 'memory.json');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(MEMORY_FILE)) {
   fs.writeFileSync(MEMORY_FILE, JSON.stringify([
-    'Architecture: AntiGem-style workspace + BYOK + Local Memory',
-    'Security: Risky shell commands always require Approval Gate'
+    'Architecture: Future Ultron local-first workspace + BYOK + Memory Vault',
+    'Security: Explicit Approval Gate + defensive OWASP self-audit enabled'
   ], null, 2));
 }
 
@@ -20,9 +20,55 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+// Defensive self-audit: scans ONLY this local project directory for common secret patterns & hygiene
+function runLocalSelfAudit() {
+  const findings = [];
+  const skip = new Set(['.git', 'node_modules', 'data']);
+  const secretRegex = /(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,})/;
+
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { walk(full); continue; }
+      const rel = path.relative(ROOT, full);
+      if (entry.name === '.env') {
+        findings.push({ severity: 'HIGH', file: rel, issue: 'Local .env exists — ensure it stays in .gitignore and is never committed.' });
+      }
+      if (/\.(js|json|html|md|txt|env|yml|yaml)$/i.test(entry.name)) {
+        const content = fs.readFileSync(full, 'utf8');
+        if (secretRegex.test(content)) {
+          findings.push({ severity: 'HIGH', file: rel, issue: 'Possible hardcoded API key or token pattern detected.' });
+        }
+      }
+    }
+  }
+
+  walk(ROOT);
+  const hasGitignore = fs.existsSync(path.join(ROOT, '.gitignore'));
+  const hasSecurityMd = fs.existsSync(path.join(ROOT, 'SECURITY.md'));
+  return {
+    ok: true,
+    platform: process.platform,
+    node: process.version,
+    scannedRoot: path.basename(ROOT),
+    checks: { gitignore: hasGitignore, securityPolicy: hasSecurityMd },
+    findings,
+    score: findings.length === 0 && hasGitignore && hasSecurityMd ? 100 : Math.max(40, 100 - findings.length * 25)
+  };
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { ok: true, name: 'Project Ultron', version: '0.1.0', localFirst: true });
+    return sendJson(res, 200, { ok: true, name: 'Project Ultron', version: '0.2.0', platform: process.platform, localFirst: true });
+  }
+
+  if (req.url === '/api/audit' && req.method === 'GET') {
+    try {
+      return sendJson(res, 200, runLocalSelfAudit());
+    } catch {
+      return sendJson(res, 500, { error: 'Self-audit failed' });
+    }
   }
 
   if (req.url === '/api/memory' && req.method === 'GET') {
@@ -52,7 +98,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve index.html
   const filePath = path.join(ROOT, req.url === '/' ? 'index.html' : req.url);
   if (filePath.startsWith(ROOT) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
     const ext = path.extname(filePath);
@@ -66,7 +111,8 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n⚡ Project Ultron is live at: http://localhost:${PORT}`);
+  console.log(`\n⚡ Future Ultron v0.2.0 live at: http://localhost:${PORT}`);
+  console.log(`🖥 Platform: ${process.platform} (${process.version})`);
   console.log(`🧠 Local Memory Vault: ${MEMORY_FILE}`);
-  console.log(`🔒 Privacy: Local-first (no telemetry, BYOK keys stay on your device)\n`);
+  console.log(`🛡 Defensive Self-Audit API: http://localhost:${PORT}/api/audit\n`);
 });

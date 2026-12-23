@@ -74,6 +74,42 @@ flowchart LR
 
 ---
 
+## 📱 Cross-Platform Setup (Android, Windows, macOS)
+
+### Android (Termux)
+```bash
+pkg install nodejs git
+git clone https://github.com/evildead0657/project-ultron.git
+cd project-ultron
+node server.js
+```
+Open `http://localhost:3000` in Chrome.
+
+### Windows (PowerShell)
+```powershell
+git clone https://github.com/evildead0657/project-ultron.git
+cd project-ultron
+node server.js
+```
+
+### macOS / Linux
+```bash
+git clone https://github.com/evildead0657/project-ultron.git
+cd project-ultron
+node server.js
+```
+
+---
+
+## 🛡 Built-In Defensive Security Auditor
+Project Ultron includes a **safe, local-only Security Self-Audit** for your own codebase and configs:
+- Scans workspace files for accidentally hardcoded API keys or tokens
+- Checks `.gitignore` and `.env` hygiene
+- Provides an **OWASP Top 10 defensive checklist** (headers, auth, input validation, least privilege)
+- **Strict safety rule:** Risky actions and external app permissions always require explicit user approval.
+
+---
+
 ## 🔑 Supported AI Providers (BYOK)
 
 Bring your own key — **Project Ultron never sends your key to any central server.**
