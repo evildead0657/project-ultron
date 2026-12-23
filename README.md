@@ -29,7 +29,7 @@ Requires [Node.js](https://nodejs.org/) (v18+).
 
 ```bash
 # 1. Download this repository
-git clone https://github.com/YOUR_USERNAME/project-ultron.git
+git clone https://github.com/evildead0657/project-ultron.git
 
 # 2. Go inside the project folder
 cd project-ultron
