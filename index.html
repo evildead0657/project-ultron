@@ -152,7 +152,26 @@
 
     <section id="view-keys" class="view">
       <div class="card">
-        <h3>BYOK API Keys (Stored Locally Only)</h3>
+        <h3>Multi-Account BYOK Switcher (Up to 10 Profiles)</h3>
+        <p class="sub">Save up to 10 separate local account profiles (Work, Personal, Client, etc.) and switch in 1 click. All keys stay strictly in your browser — never uploaded to GitHub.</p>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="acctLabel" placeholder="Profile name (e.g. Work Gemini)" />
+          <select class="model-select" id="acctProvider">
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Claude</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="ollama">Ollama</option>
+          </select>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <input type="password" id="acctKey" placeholder="Paste API key or Ollama URL..." />
+          <button class="send-btn" onclick="addAccount()">+ Add Account</button>
+        </div>
+        <div id="accountsList"></div>
+      </div>
+      <div class="card">
+        <h3>Quick Provider Keys (Default)</h3>
         <p class="sub">Keys stay in your browser's local storage — never sent to any central server.</p>
         <div id="keysList"></div>
       </div>
@@ -298,7 +317,60 @@
   }
   window.saveKey = (id) => { const v = document.getElementById('k-' + id).value.trim(); if (v) keys[id] = v; else delete keys[id]; localStorage.setItem('ultron_ag_keys', JSON.stringify(keys)); toast(v ? id.toUpperCase() + ' saved locally' : id.toUpperCase() + ' removed'); };
 
-  renderTools(); renderMem(); renderKeys(); syncFromServer();
+  let accounts = JSON.parse(localStorage.getItem('ultron_accounts') || '[]');
+  let activeAccountId = localStorage.getItem('ultron_active_acct') || '';
+
+  function renderAccounts() {
+    const el = document.getElementById('accountsList');
+    if (!el) return;
+    if (!accounts.length) {
+      el.innerHTML = '<div class="sub">No saved account profiles yet (0 / 10). Add one above to enable 1-click switching.</div>';
+      return;
+    }
+    el.innerHTML = `<div class="sub" style="margin-bottom:6px;">Saved Profiles: <b>${accounts.length} / 10</b></div>` +
+      accounts.map(a => {
+        const isAct = a.id === activeAccountId;
+        return `<div class="list-item">
+          <div><b>${a.label}</b> <span class="tag ${isAct ? 'ok' : 'run'}">${a.provider.toUpperCase()}${isAct ? ' • ACTIVE' : ''}</span></div>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" onclick="switchAccount('${a.id}')">${isAct ? 'Active' : 'Use'}</button>
+            <button class="icon-btn" onclick="removeAccount('${a.id}')">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+  }
+  window.addAccount = () => {
+    if (accounts.length >= 10) return toast('Max 10 account profiles allowed');
+    const label = document.getElementById('acctLabel').value.trim();
+    const provider = document.getElementById('acctProvider').value;
+    const key = document.getElementById('acctKey').value.trim();
+    if (!label || !key) return toast('Enter both profile name and API key');
+    const id = 'acct_' + Date.now();
+    accounts.push({ id, label, provider, key });
+    localStorage.setItem('ultron_accounts', JSON.stringify(accounts));
+    document.getElementById('acctLabel').value = '';
+    document.getElementById('acctKey').value = '';
+    switchAccount(id);
+  };
+  window.switchAccount = (id) => {
+    const a = accounts.find(x => x.id === id);
+    if (!a) return;
+    activeAccountId = id;
+    localStorage.setItem('ultron_active_acct', id);
+    keys[a.provider] = a.key;
+    localStorage.setItem('ultron_ag_keys', JSON.stringify(keys));
+    document.getElementById('modelSelect').value = a.provider;
+    renderAccounts(); renderKeys();
+    toast(`Switched to ${a.label} (${a.provider.toUpperCase()})`);
+  };
+  window.removeAccount = (id) => {
+    accounts = accounts.filter(x => x.id !== id);
+    if (activeAccountId === id) { activeAccountId = ''; localStorage.removeItem('ultron_active_acct'); }
+    localStorage.setItem('ultron_accounts', JSON.stringify(accounts));
+    renderAccounts(); toast('Profile removed');
+  };
+
+  renderTools(); renderMem(); renderKeys(); renderAccounts(); syncFromServer();
 </script>
 </body>
 </html>
